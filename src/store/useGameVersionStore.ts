@@ -101,29 +101,6 @@ export const useGameVersionStore = create<GameVersionState>()(
   ),
 );
 
-// Las secciones piden sus datos a /api/* sin pasar la versión: en vez de tocar
-// cada fetch, con el branch PTU se agrega acá `gv=PTU` (el server lo resuelve al
-// build PTU online). En LIVE no se agrega nada y el server sirve la LIVE.
-if (typeof window !== "undefined" && !(window as any).__scLabsGvFetch) {
-  (window as any).__scLabsGvFetch = true;
-  const originalFetch = window.fetch.bind(window);
-  window.fetch = (input: RequestInfo | URL, init?: RequestInit) => {
-    if (
-      typeof input === "string" &&
-      input.startsWith("/api/") &&
-      !input.startsWith("/api/game-versions") &&
-      useGameVersionStore.getState().branch === "PTU"
-    ) {
-      const url = new URL(input, window.location.origin);
-      if (!url.searchParams.has("gv")) {
-        url.searchParams.set("gv", "PTU");
-        input = url.pathname + url.search;
-      }
-    }
-    return originalFetch(input, init);
-  };
-}
-
 /**
  * Devuelve la versión activa string ("4.7.0-LIVE.11518367") según el branch.
  * Devuelve null mientras `fetchVersions` no terminó.
