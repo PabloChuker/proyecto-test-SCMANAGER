@@ -5,14 +5,16 @@ export const dynamic = "force-dynamic";
 // Cada nave incluye el array de grids con dimensiones, SCU e instancias.
 // =============================================================================
 
-import { NextResponse } from "next/server";
+import { NextResponse, type NextRequest } from "next/server";
 import { sql } from "@/lib/db";
+import { resolveEffectiveGv } from "@/lib/onlineVersions";
 import { secureHeaders } from "@/lib/api-security";
 
 export const revalidate = 300;
 
-export async function GET() {
+export async function GET(request: NextRequest) {
   try {
+    const gv = (await resolveEffectiveGv(request.nextUrl.searchParams.get("gv"))) ?? "";
     // Sitio.12 (2026-06-12): el join cg.ship_id = s.id SIN game_version producía
     // fan-out cartesiano (PK compuesta (id, game_version) en ambas tablas → cada
     // nave salía 2-6 veces con SCU contradictorios) y los grids de la GV 4.8 son
@@ -55,6 +57,10 @@ export async function GET() {
           AND COALESCE((cg.dimensions->>'x')::float, 0) > 0
           AND COALESCE((cg.dimensions->>'y')::float, 0) > 0
           AND COALESCE((cg.dimensions->>'z')::float, 0) > 0
+          -- nada mas nuevo que la version servida (sino LIVE mostraba grids de la PTU)
+          AND split_part(s.game_version, '-', 1) ~ '^[0-9]+([.][0-9]+)*$'
+          AND string_to_array(split_part(s.game_version, '-', 1), '.')::int[]
+              <= string_to_array(split_part(${gv}::text, '-', 1), '.')::int[]
         GROUP BY s.id, s.class_name, s.name, s.game_version, m.name, s.cargo_capacity
       ),
       best_per_class AS (

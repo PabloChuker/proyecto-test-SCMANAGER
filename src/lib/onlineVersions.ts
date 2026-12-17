@@ -175,7 +175,32 @@ export async function getDefaultOnlineVersion(): Promise<string | null> {
 export async function resolveEffectiveGv(requested: string | null | undefined): Promise<string | null> {
   const c = await getOnlineVersionsCache();
   if (requested && c.versions.has(requested)) return requested;
+  // Alias de rama: el toggle del header manda `gv=PTU` sin conocer el build exacto.
+  if (requested && /^ptu$/i.test(requested.trim())) {
+    return c.array.find((v) => /ptu/i.test(v)) ?? c.default;
+  }
   return c.default;
+}
+
+/**
+ * Versiones a servir en UNA request: la pedida (si está online) o la LIVE por
+ * defecto. Nunca mezcla LIVE y PTU: con las dos online, filtrar por todas las
+ * online duplicaba cada item y metía naves PTU en la vista LIVE.
+ */
+export async function getServedVersions(requested?: string | null): Promise<string[] | null> {
+  const gv = await resolveEffectiveGv(requested);
+  return gv ? [gv] : null;
+}
+
+/**
+ * Condición SQL: la game_version de `col` no es más nueva que la de `param`.
+ * Para endpoints que eligen "la mejor fila histórica" por item: sin esto la
+ * vista LIVE servía filas de la PTU recién importada (aunque estuviera offline).
+ * shortcut: compara solo X.Y.Z; si LIVE y PTU llegan a compartir X.Y.Z, sumar el build.
+ */
+export function notNewerThanSql(col: string, param: string): string {
+  const xyz = (x: string) => `string_to_array(split_part(${x}, '-', 1), '.')::int[]`;
+  return `(split_part(${col}, '-', 1) ~ '^[0-9]+([.][0-9]+)*$' AND ${xyz(col)} <= ${xyz(param)})`;
 }
 
 /**

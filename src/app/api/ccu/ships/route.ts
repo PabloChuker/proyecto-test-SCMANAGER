@@ -8,7 +8,7 @@
 
 import { NextRequest, NextResponse } from "next/server";
 import { sql } from "@/lib/db";
-import { getOnlineVersionsArray } from "@/lib/onlineVersions";
+import { getServedVersions } from "@/lib/onlineVersions";
 
 export const revalidate = 300; // Cache for 5 minutes
 
@@ -89,7 +89,7 @@ export async function GET(request: NextRequest) {
     }
 
     // Fase GV-Online: filtrar naves a versions online
-    const onlineList = await getOnlineVersionsArray();
+    const onlineList = await getServedVersions(request.nextUrl.searchParams.get("gv"));
     if (onlineList && onlineList.length > 0) {
       query += ` AND s.game_version = ANY($${paramIdx}::text[])`;
       params.push(onlineList);

@@ -13,6 +13,7 @@
 
 import { NextRequest, NextResponse } from "next/server";
 import { sql } from "@/lib/db";
+import { resolveEffectiveGv } from "@/lib/onlineVersions";
 import { secureHeaders } from "@/lib/api-security";
 
 export const revalidate = 300;
@@ -32,7 +33,7 @@ export async function GET(request: NextRequest) {
 
     // Resolvemos el ship por class_name o id (similar a /api/ships/[id]).
     const ship: any[] = await sql.unsafe(
-      `SELECT s.id, s.class_name, s.name,
+      `SELECT s.id, s.class_name, s.name, s.game_version,
               s.deflection_physical, s.deflection_energy, s.deflection_distortion,
               CASE WHEN EXISTS(SELECT 1 FROM ship_flight_stats fs WHERE fs.ship_id = s.id)
                    THEN 0 ELSE 1 END AS has_satellites
@@ -41,9 +42,10 @@ export async function GET(request: NextRequest) {
            OR s.class_name ILIKE $1
            OR s.id::text = $1
            OR s.name ILIKE $1
-        ORDER BY has_satellites ASC
+        -- la version servida primero: sin esto cada consulta mezclaba versiones
+        ORDER BY (s.game_version = $2) DESC, has_satellites ASC
         LIMIT 1`,
-      [id],
+      [id, (await resolveEffectiveGv(request.nextUrl.searchParams.get("gv"))) ?? ""],
     );
     if (ship.length === 0) {
       return NextResponse.json({ error: "ship not found" }, { status: 404 });
@@ -52,8 +54,8 @@ export async function GET(request: NextRequest) {
 
     // Resistances ship-level (deflect + dmgMult).
     const res: any[] = await sql.unsafe(
-      `SELECT * FROM ship_resistances WHERE ship_id = $1 LIMIT 1`,
-      [String(sh.id)],
+      `SELECT * FROM ship_resistances WHERE ship_id = $1 AND game_version = $2 LIMIT 1`,
+      [String(sh.id), sh.game_version],
     );
     const rr = res[0] ?? {};
 
@@ -67,17 +69,17 @@ export async function GET(request: NextRequest) {
     // Fallback: si total_shield_hp es null, sumamos pool_hp de todos los shields
     // del default loadout (al menos para naves recién importadas).
     const power: any[] = await sql.unsafe(
-      `SELECT total_shield_hp FROM ship_power_reference WHERE ship_id = $1 LIMIT 1`,
-      [String(sh.id)],
+      `SELECT total_shield_hp FROM ship_power_reference WHERE ship_id = $1 AND game_version = $2 LIMIT 1`,
+      [String(sh.id), sh.game_version],
     );
     let shieldHpTotal = num(power[0]?.total_shield_hp);
     if (shieldHpTotal == null) {
       const sumShields: any[] = await sql.unsafe(
         `SELECT COALESCE(SUM(sh2.pool_hp), 0) AS sum_pool_hp
            FROM ship_hardpoints hp
-           JOIN shields sh2 ON sh2.class_name = hp.default_item_class
-          WHERE hp.ship_id = $1`,
-        [String(sh.id)],
+           JOIN shields sh2 ON sh2.class_name = hp.default_item_class AND sh2.game_version = hp.game_version
+          WHERE hp.ship_id = $1 AND hp.game_version = $2`,
+        [String(sh.id), sh.game_version],
       );
       shieldHpTotal = num(sumShields[0]?.sum_pool_hp) ?? 0;
     }
@@ -92,10 +94,10 @@ export async function GET(request: NextRequest) {
               sh.energy_absorption_min,    sh.energy_absorption_max,
               sh.distortion_absorption_min, sh.distortion_absorption_max
          FROM ship_hardpoints hp
-         JOIN shields sh ON sh.class_name = hp.default_item_class
-        WHERE hp.ship_id = $1
+         JOIN shields sh ON sh.class_name = hp.default_item_class AND sh.game_version = hp.game_version
+        WHERE hp.ship_id = $1 AND hp.game_version = $2
         LIMIT 1`,
-      [String(sh.id)],
+      [String(sh.id), sh.game_version],
     );
     const sd = shieldRow[0] ?? {};
 

@@ -10,7 +10,7 @@ export const dynamic = 'force-dynamic';
 import { NextRequest, NextResponse } from "next/server";
 import { sql } from "@/lib/db";
 import { validateIds, parsePostBody, secureHeaders } from "@/lib/api-security";
-import { getOnlineVersionsArray } from "@/lib/onlineVersions";
+import { getServedVersions } from "@/lib/onlineVersions";
 
 function numOrNull(v: any): number | null {
   if (v === null || v === undefined) return null;
@@ -22,7 +22,7 @@ function numOrNull(v: any): number | null {
  * Shared internal function for fetching and comparing ships.
  * Called by both GET and POST handlers.
  */
-async function compareShips(ids: string[]) {
+async function compareShips(ids: string[], gv: string | null = null) {
   if (ids.length === 0) {
     return { error: "No valid ids provided", status: 400, data: null };
   }
@@ -31,7 +31,7 @@ async function compareShips(ids: string[]) {
     // ── 1. Fetch ships by ID ──
     // Build parameterized query for multiple IDs
     // Fase GV-Online: filtramos a versions online
-    const onlineList = await getOnlineVersionsArray();
+    const onlineList = await getServedVersions(gv);
     const placeholders = ids.map((_, i) => `$${i + 1}`).join(", ");
     const onlineClause = onlineList && onlineList.length > 0
       ? ` AND s.game_version = ANY($${ids.length + 1}::text[])`
@@ -411,7 +411,7 @@ export async function GET(request: NextRequest) {
     // Validate IDs using security utility
     const ids = validateIds(idsParam, 3);
 
-    const result = await compareShips(ids);
+    const result = await compareShips(ids, request.nextUrl.searchParams.get("gv"));
 
     if (result.error) {
       return NextResponse.json(
@@ -450,7 +450,7 @@ export async function POST(request: NextRequest) {
     // Validate IDs using security utility
     const ids = validateIds(body.ids, 3);
 
-    const result = await compareShips(ids);
+    const result = await compareShips(ids, request.nextUrl.searchParams.get("gv"));
 
     if (result.error) {
       return NextResponse.json(

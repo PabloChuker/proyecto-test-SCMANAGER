@@ -18,6 +18,7 @@
 
 import { NextRequest, NextResponse } from "next/server";
 import { sql } from "@/lib/db";
+import { notNewerThanSql, resolveEffectiveGv } from "@/lib/onlineVersions";
 
 export const revalidate = 300;
 
@@ -30,7 +31,7 @@ export async function GET(request: NextRequest) {
     // COALESCE sobre la última fila que lo tenga. manufacturer ahora es el
     // NOMBRE real (join a manufacturers), no un uuid crudo.
     const rows: any[] = await sql.unsafe(`
-      WITH online AS (SELECT version FROM game_versions WHERE online = true LIMIT 1)
+      WITH online AS (SELECT $1::text AS version)
       SELECT DISTINCT ON (wm.name)
         wm.id,
         wm.name,
@@ -54,11 +55,12 @@ export async function GET(request: NextRequest) {
       LEFT JOIN manufacturers mf ON mf.id = wm.manufacturer_id
       WHERE wm.class_name NOT ILIKE '%_Template%'
         AND wm.class_name NOT ILIKE '%_Test%'
+        AND ${notNewerThanSql("wm.game_version", "$1")}
       ORDER BY wm.name ASC,
         (wm.game_version = (SELECT version FROM online)) DESC,
         wm.game_version DESC,
         wm.class_name ASC
-    `, []);
+    `, [await resolveEffectiveGv(request.nextUrl.searchParams.get("gv"))]);
 
     // Convert BigInt/Decimal to number for JSON serialization
     const data = rows.map((r: any) => {

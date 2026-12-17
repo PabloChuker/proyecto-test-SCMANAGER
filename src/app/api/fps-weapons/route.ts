@@ -23,8 +23,9 @@
 // archivo independiente con instrucciones).
 // =============================================================================
 
-import { NextResponse } from "next/server";
+import { NextResponse, type NextRequest } from "next/server";
 import { sql } from "@/lib/db";
+import { notNewerThanSql, resolveEffectiveGv } from "@/lib/onlineVersions";
 
 export const revalidate = 300;
 
@@ -104,7 +105,7 @@ function mapDamageClass(dc: string | null, itemType: string | null): string {
   return s;
 }
 
-export async function GET() {
+export async function GET(request: NextRequest) {
   try {
     // Filtramos solo type=WeaponPersonal para mantener el dataset acotado a
     // las armas reales (no attachments, no ammo containers).
@@ -129,13 +130,14 @@ export async function GET() {
           raw_data
         FROM fps_weapon_items
         WHERE type = 'WeaponPersonal'
+          AND ${notNewerThanSql("game_version", "$1")}
         ORDER BY
           name,
           (damage_alpha_total IS NOT NULL OR dps_total IS NOT NULL) DESC,
           game_version DESC
       ) w
       ORDER BY name ASC
-    `, []);
+    `, [(await resolveEffectiveGv(request.nextUrl.searchParams.get("gv"))) ?? ""]);
 
     // Coercer numerics + extraer modos del JSON. La página espera shape exacto
     // del endpoint viejo así que mapeamos uno a uno.

@@ -17,7 +17,7 @@ export const dynamic = "force-dynamic";
 
 import { NextRequest, NextResponse } from "next/server";
 import { sql } from "@/lib/db";
-import { getOnlineVersionsArray } from "@/lib/onlineVersions";
+import { getServedVersions } from "@/lib/onlineVersions";
 import {
   sanitizeString,
   validateInt,
@@ -64,6 +64,7 @@ async function searchComponents(
   minSize: number,
   search: string,
   limit: number,
+  gv: string | null = null,
 ) {
   // Validate and sanitize inputs
   const validCategory = validateWhitelist(category, ALLOWED_CATEGORIES, "WEAPON");
@@ -109,7 +110,7 @@ async function searchComponents(
 
   // Sitio.11: igual que /api/catalog — sin filtro de GV cada item aparecía
   // 4 veces (una por game_version) y se colaban placeholders/templates.
-  const onlineList = await getOnlineVersionsArray();
+  const onlineList = await getServedVersions(gv);
   if (onlineList && onlineList.length > 0) {
     conditions.push(`game_version = ANY($${idx}::text[])`);
     params.push(onlineList);
@@ -168,7 +169,7 @@ export async function GET(request: NextRequest) {
     const search = searchParams.get("search")?.trim() || "";
     const limit = searchParams.get("limit") || "50";
 
-    const result = await searchComponents(category, parseInt(maxSize, 10), parseInt(minSize, 10), search, parseInt(limit, 10));
+    const result = await searchComponents(category, parseInt(maxSize, 10), parseInt(minSize, 10), search, parseInt(limit, 10), request.nextUrl.searchParams.get("gv"));
 
     if ((result as any).error) {
       return NextResponse.json(
@@ -212,7 +213,7 @@ export async function POST(request: NextRequest) {
     const search = String(body.search || "");
     const limit = body.limit ?? 50;
 
-    const result = await searchComponents(category, maxSize, minSize, search, limit);
+    const result = await searchComponents(category, maxSize, minSize, search, limit, request.nextUrl.searchParams.get("gv"));
 
     if ((result as any).error) {
       return NextResponse.json(

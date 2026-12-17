@@ -8,9 +8,9 @@
 //   { blueprints: Blueprint[], categories: Category[] }
 // =============================================================================
 
-import { NextResponse } from "next/server";
+import { NextResponse, type NextRequest } from "next/server";
 import { sql } from "@/lib/db";
-import { getDefaultOnlineVersion } from "@/lib/onlineVersions";
+import { resolveEffectiveGv } from "@/lib/onlineVersions";
 
 export const dynamic = "force-dynamic";
 
@@ -92,13 +92,13 @@ interface Category {
   count: number;
 }
 
-export async function GET() {
+export async function GET(request: NextRequest) {
   try {
     // ── 0. Resolver la game_version ONLINE (kill-switch del admin).
     // SOLO se sirve data de esa version: nada de duplicar blueprints/materials
     // a traves de versiones viejas. Si no hay online resuelta (fallo de BD),
     // gv = null y caemos a sin-filtro (degradado, evita romper el endpoint).
-    const gv = await getDefaultOnlineVersion();
+    const gv = await resolveEffectiveGv(request.nextUrl.searchParams.get("gv"));
     const gvArgs: any[] = gv ? [gv] : [];
     const bpWhere = gv ? "WHERE game_version = $1" : "";
 

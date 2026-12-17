@@ -19,7 +19,7 @@ import {
   parsePostBody,
   secureHeaders,
 } from "@/lib/api-security";
-import { getOnlineVersionsArray } from "@/lib/onlineVersions";
+import { getServedVersions } from "@/lib/onlineVersions";
 
 export const revalidate = 300;
 
@@ -78,6 +78,7 @@ interface ShipsQueryParams {
   limit: number;
   sortBy: string;
   sortOrder: "ASC" | "DESC";
+  gv?: string | null;
   /**
    * Fase R.3 (2026-04-25): cuando es true, excluye naves cuyo `flight_status`
    * es 'concept' o 'in_development' (las que no se pueden cargar en el
@@ -159,7 +160,7 @@ async function handleShipsQuery(params: ShipsQueryParams) {
     // que el 4.8.0 recién importado), después la descartamos del filtro y la
     // nave entera desaparece. Resultado del bug: 938 ships totales colapsadas
     // a 87 únicos en el endpoint. Fix: pasar onlineList al CTE como pre-filtro.
-    const onlineList = await getOnlineVersionsArray();
+    const onlineList = await getServedVersions(params.gv);
     let onlineParamIdx = -1;
     // Sitio.8 (2026-06-12): incluir la pseudo-versión CONCEPT — las 29 naves
     // concept (Galaxy, Ironclad, Hull D, Odyssey…) desaparecieron del catálogo
@@ -367,7 +368,7 @@ export async function GET(request: NextRequest) {
       flightReadyOnly: searchParams.get("flightReadyOnly") === "1" || searchParams.get("flightReadyOnly") === "true",
     };
 
-    const result = await handleShipsQuery(params);
+    const result = await handleShipsQuery({ ...params, gv: request.nextUrl.searchParams.get("gv") });
 
     return NextResponse.json(result, {
       headers: secureHeaders(),
@@ -407,7 +408,7 @@ export async function POST(request: NextRequest) {
       flightReadyOnly: !!body.flightReadyOnly,
     };
 
-    const result = await handleShipsQuery(params);
+    const result = await handleShipsQuery({ ...params, gv: request.nextUrl.searchParams.get("gv") });
 
     return NextResponse.json(result, {
       headers: secureHeaders(),

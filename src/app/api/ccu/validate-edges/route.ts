@@ -20,7 +20,7 @@
 
 import { NextRequest, NextResponse } from "next/server";
 import { sql } from "@/lib/db";
-import { getOnlineVersionsArray } from "@/lib/onlineVersions";
+import { getServedVersions } from "@/lib/onlineVersions";
 
 interface PairRequest {
   fromShipId: string;
@@ -147,7 +147,7 @@ export async function POST(request: NextRequest) {
     // este lookup servía filas de CUALQUIER game_version (la misma id existe en
     // 4.7.2 y 4.8.0 con datos distintos → info no determinista). CONCEPT sigue
     // pasando (las naves concept son targets válidos del planner, como antes).
-    const onlineGvList = await getOnlineVersionsArray();
+    const onlineGvList = await getServedVersions(request.nextUrl.searchParams.get("gv"));
     const gvFilter = onlineGvList
       ? ` AND (s.game_version = ANY($2::text[]) OR s.game_version = 'CONCEPT')`
       : "";

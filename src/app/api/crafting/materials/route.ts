@@ -17,17 +17,17 @@
 //   - blueprint_materials    → usage stats (blueprint count + total SCU used)
 // =============================================================================
 
-import { NextResponse } from "next/server";
+import { NextResponse, type NextRequest } from "next/server";
 import { sql } from "@/lib/db";
-import { getDefaultOnlineVersion } from "@/lib/onlineVersions";
+import { resolveEffectiveGv } from "@/lib/onlineVersions";
 
 export const dynamic = "force-dynamic";
 
-export async function GET() {
+export async function GET(request: NextRequest) {
   try {
     // SOLO la game_version online (ver onlineVersions.ts). Sin esto, los uuid
     // de resources se repiten por version y el endpoint mezcla/triplica.
-    const gv = await getDefaultOnlineVersion();
+    const gv = await resolveEffectiveGv(request.nextUrl.searchParams.get("gv"));
     const gvArgs: any[] = gv ? [gv] : [];
     const rows: any[] = await sql.unsafe(
       `

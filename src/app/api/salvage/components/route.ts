@@ -32,7 +32,7 @@ export async function GET(request: NextRequest) {
     const type = url.searchParams.get("type");              // Head | Modifier
     const kind = url.searchParams.get("kind");              // Tractor | Scraper
     const size = url.searchParams.get("size");
-    const gameVersion = url.searchParams.get("gameVersion");
+    const gameVersion = url.searchParams.get("gameVersion") ?? url.searchParams.get("gv");
     const includeTemplates = url.searchParams.get("includeTemplates") === "1";
 
     // Fase GV-Online: si vino gameVersion en query string, validamos contra

@@ -17,7 +17,7 @@
 
 import { NextRequest, NextResponse } from "next/server";
 import { sql } from "@/lib/db";
-import { getOnlineVersionsArray } from "@/lib/onlineVersions";
+import { getServedVersions } from "@/lib/onlineVersions";
 import {
   findCheapestChain,
   findCheapestChainWithWaypoints,
@@ -90,7 +90,7 @@ export async function POST(request: NextRequest) {
     // resuelven por class_name vía LATERAL (mismo patrón que /api/ccu/ships):
     // ship_price/ship_prices_canonical referencian ids de imports viejos, así
     // que el join directo por id dejaba a casi todas las naves online sin MSRP.
-    const onlineGvList = await getOnlineVersionsArray();
+    const onlineGvList = await getServedVersions(request.nextUrl.searchParams.get("gv"));
     const gvFilter = onlineGvList
       ? `AND (s.game_version = ANY($1::text[])
               OR (s.game_version = 'CONCEPT' AND NOT EXISTS (
@@ -497,4 +497,4 @@ export async function POST(request: NextRequest) {
       { status: 500 },
     );
   }
-}
+}

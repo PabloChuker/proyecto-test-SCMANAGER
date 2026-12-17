@@ -20,7 +20,7 @@ export const dynamic = "force-dynamic";
 
 import { NextRequest, NextResponse } from "next/server";
 import { sql } from "@/lib/db";
-import { getOnlineVersionsArray } from "@/lib/onlineVersions";
+import { getServedVersions } from "@/lib/onlineVersions";
 import {
   sanitizeString,
   validateInt,
@@ -251,6 +251,7 @@ interface CatalogParams {
   maxSize?: number;
   search?: string;
   limit?: number;
+  gv?: string | null;
 }
 
 async function queryCatalog(params: CatalogParams) {
@@ -261,6 +262,7 @@ async function queryCatalog(params: CatalogParams) {
     maxSize = 99,
     search = "",
     limit = 80,
+    gv = null,
   } = params;
 
   // Resolve types
@@ -344,7 +346,7 @@ async function queryCatalog(params: CatalogParams) {
       // a versions online. Tablas sin game_version (paints legacy, etc.) se
       // saltean para no romper la query.
       if (def.hasGameVersion) {
-        const onlineList = await getOnlineVersionsArray();
+        const onlineList = await getServedVersions(gv);
         if (onlineList && onlineList.length > 0) {
           conds.push(`t.game_version = ANY($${idx}::text[])`);
           params.push(onlineList);
@@ -440,6 +442,7 @@ export async function GET(request: NextRequest) {
       maxSize,
       search,
       limit,
+      gv: request.nextUrl.searchParams.get("gv"),
     });
 
     return NextResponse.json(result, { headers: secureHeaders() });
@@ -480,6 +483,7 @@ export async function POST(request: NextRequest) {
       maxSize,
       search,
       limit,
+      gv: request.nextUrl.searchParams.get("gv"),
     });
 
     return NextResponse.json(result, { headers: secureHeaders() });

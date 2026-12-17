@@ -5,8 +5,9 @@ export const dynamic = "force-dynamic";
 // Tries commodity_prices first; falls back to old UEX tables if missing.
 // =============================================================================
 
-import { NextResponse } from "next/server";
+import { NextResponse, type NextRequest } from "next/server";
 import { sql } from "@/lib/db";
+import { resolveEffectiveGv } from "@/lib/onlineVersions";
 import { secureHeaders } from "@/lib/api-security";
 
 export const revalidate = 600; // 10 min cache
@@ -19,15 +20,16 @@ async function tryQuery(query: string, params: any[] = []) {
   }
 }
 
-export async function GET() {
+export async function GET(request: NextRequest) {
   try {
-    // Ships with cargo > 0 (unchanged)
+    // Naves con carga de la version servida (antes MAX sobre todas las versiones:
+    // mezclaba la carga vieja mal dumpeada y la PTU con la LIVE).
     const vehicles: any[] = await sql.unsafe(
       `SELECT name, MAX(cargo_capacity) as cargo
-       FROM ships WHERE cargo_capacity > 0
+       FROM ships WHERE cargo_capacity > 0 AND game_version = $1
        GROUP BY name
        ORDER BY MAX(cargo_capacity) DESC`,
-      [],
+      [(await resolveEffectiveGv(request.nextUrl.searchParams.get("gv"))) ?? ""],
     );
 
     // Try commodity_prices first (new table from CSV data)

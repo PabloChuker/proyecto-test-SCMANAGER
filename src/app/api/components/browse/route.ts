@@ -18,7 +18,7 @@ export const dynamic = "force-dynamic";
 
 import { NextRequest, NextResponse } from "next/server";
 import { sql } from "@/lib/db";
-import { getOnlineVersionsArray } from "@/lib/onlineVersions";
+import { getServedVersions } from "@/lib/onlineVersions";
 import {
   sanitizeString,
   validateInt,
@@ -172,6 +172,7 @@ async function browseComponents(
   dir: "ASC" | "DESC",
   limit: number,
   offset: number,
+  gv: string | null = null,
 ) {
   // Validate and sanitize inputs
   const validTable = validateWhitelist(table, Object.keys(ALLOWED_TABLES) as readonly string[], "weapon_guns");
@@ -225,7 +226,7 @@ async function browseComponents(
   // cargadas y este browse no filtraba ninguna → cada item aparecía 3-4 veces
   // con stats mezclados. Servimos solo la GV online (+ CONCEPT para ships,
   // que son las naves concept legítimas del catálogo).
-  const onlineList = await getOnlineVersionsArray();
+  const onlineList = await getServedVersions(gv);
   if (onlineList && onlineList.length > 0) {
     const gvList = validTable === "ships" ? [...onlineList, "CONCEPT"] : onlineList;
     conditions.push(`t.game_version = ANY($${idx}::text[])`);
@@ -338,6 +339,7 @@ export async function GET(request: NextRequest) {
       dir,
       parseInt(limit, 10),
       parseInt(offset, 10),
+      request.nextUrl.searchParams.get("gv"),
     );
 
     return NextResponse.json(result, {
@@ -386,7 +388,7 @@ export async function POST(request: NextRequest) {
     const limit = body.limit ?? 200;
     const offset = body.offset ?? 0;
 
-    const result = await browseComponents(table, search, size, sort, dir, limit, offset);
+    const result = await browseComponents(table, search, size, sort, dir, limit, offset, request.nextUrl.searchParams.get("gv"));
 
     return NextResponse.json(result, {
       headers: secureHeaders({ "Cache-Control": "public, s-maxage=300, stale-while-revalidate=600" }),
