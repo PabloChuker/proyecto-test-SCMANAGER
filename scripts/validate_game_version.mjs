@@ -50,8 +50,9 @@ console.log(`Validando gv=${GV}  baseline=${BASE ?? '(ninguna)'}\n`);
 if (/-fix\d*$/i.test(GV)) err(`La version "${GV}" tiene sufijo -fixN — los seeds iterados a mano no deben llegar a la BD con otra gv`);
 const gvRow = await sql.unsafe(`SELECT version, source, online FROM game_versions WHERE version = $1`, [GV]);
 if (!gvRow.length) err(`game_versions no tiene la fila "${GV}" — registrar la versión antes de los seeds`);
-const onlineCount = await sql.unsafe(`SELECT COUNT(*)::int AS n FROM game_versions WHERE online = true`);
-if (onlineCount[0].n > 1) err(`Hay ${onlineCount[0].n} versiones online=true — debe haber exactamente 1`);
+// Una online por rama: el header tiene selector LIVE/PTU (misma regla /ptu/i que parseGameVersion).
+const onlineByBranch = await sql.unsafe(`SELECT CASE WHEN version ~* 'ptu' THEN 'PTU' ELSE 'LIVE' END AS branch, COUNT(*)::int AS n FROM game_versions WHERE online = true GROUP BY 1`);
+for (const { branch, n } of onlineByBranch) if (n > 1) err(`Hay ${n} versiones ${branch} online=true — debe haber como mucho 1 por rama`);
 
 // ── 2. Cobertura de naves y hardpoints vs baseline ──────────────────────────
 const [{ n: nShips }] = await sql.unsafe(`SELECT COUNT(DISTINCT ship_reference)::int AS n FROM ship_hardpoints WHERE game_version = $1`, [GV]);
