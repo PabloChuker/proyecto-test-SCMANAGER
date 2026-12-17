@@ -152,6 +152,8 @@ export interface ShipDetailResponseV2 {
       rollRate: number | null;
       hydrogenFuelCap: number | null;
       quantumFuelCap: number | null;
+      hullHp?: number | null;
+      mass?: number | null;
       isSpaceship: boolean;
       isGravlev: boolean;
       lengthMeters: number | null;

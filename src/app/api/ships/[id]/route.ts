@@ -2644,6 +2644,7 @@ export async function GET(
       avgDailyRentalAuec: numOrNull(ship.avg_daily_rental_auec),
       ship: {
         scmSpeed,
+        maxSpeed: scmSpeed, // nombre que usan ShipSpecSheet/ShipSpecs (ShipDetailResponseV2)
         afterburnerSpeed,
         pitchRate: numOrNull(col(flightStats, "pitch", "pitchRate")),
         yawRate: numOrNull(col(flightStats, "yaw", "yawRate")),
@@ -2707,6 +2708,11 @@ export async function GET(
           col(fuelStats, "quantum_fuel_capacity", "quantumFuelCapacity")
             ?? col(fuelStats, "quantum_capacity"),
         ),
+        hydrogenFuelCap: numOrNull(col(fuelStats, "hydrogen_capacity", "hydrogenCapacity")),
+        quantumFuelCap: numOrNull(
+          col(fuelStats, "quantum_fuel_capacity", "quantumFuelCapacity")
+            ?? col(fuelStats, "quantum_capacity"),
+        ),
         // Fase W.6 (2026-05-02): si la BD no tiene quantum_range pre-calculado,
         // derivarlo de fuel + drive según VerseTools:
         //   Range (Gm) = QuantumFuelCapacity (SCU) / FuelRate (SCU/Gm)
@@ -2754,9 +2760,9 @@ export async function GET(
         deflectionEnergy: numOrNull(ship.deflection_energy),
         deflectionDistortion: numOrNull(ship.deflection_distortion),
         // Physical dimensions (from ships table)
-        lengthMeters: numOrNull(ship.length_meters ?? ship.length),
-        beamMeters: numOrNull(ship.beam_meters ?? ship.beam),
-        heightMeters: numOrNull(ship.height_meters ?? ship.height),
+        lengthMeters: numOrNull(ship.length_meters ?? ship.length ?? ship.length_m),
+        beamMeters: numOrNull(ship.beam_meters ?? ship.beam ?? ship.width_m),
+        heightMeters: numOrNull(ship.height_meters ?? ship.height ?? ship.height_m),
         // Base signatures (from ships table)
         baseEmSignature: numOrNull(ship.base_em_signature),
         baseIrSignature: numOrNull(ship.base_ir_signature),

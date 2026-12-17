@@ -331,8 +331,8 @@ export default function ShipSpecSheet({ shipId, onShipLoaded }: ShipSpecSheetPro
         <QuickStat label="Cargo" value={fmtScu(s?.cargo)} />
         <QuickStat label="DPS Piloto" value={fmt(weaponInfo.pilotDps)} color="text-red-400" />
         <QuickStat label="Shield HP" value={fmt(computed.totalShieldHp)} color="text-blue-400" />
-        <QuickStat label="Hull HP" value={fmt(null)} color="text-amber-400" />
-        <QuickStat label="Masa" value={fmt(null)} unit="kg" />
+        <QuickStat label="Hull HP" value={fmt(s?.hullHp)} color="text-amber-400" />
+        <QuickStat label="Masa" value={fmt(s?.mass)} unit="kg" />
       </div>
 
       {/* ── 3D Ship Viewer ── */}
