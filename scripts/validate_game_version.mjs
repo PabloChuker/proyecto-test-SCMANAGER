@@ -92,7 +92,7 @@ const orphans = await sql.unsafe(`
 if (orphans[0].n > 0) err(`${orphans[0].n} filas hijas con parent_hp_id inexistente en la misma gv`);
 
 // ── 5. Racks equipados sin misiles ───────────────────────────────────────────
-const emptyRacks = await sql.unsafe(`
+const EMPTY_RACKS_SQL = `
   SELECT p.ship_reference, p.hardpoint_name
   FROM ship_hardpoints p
   WHERE p.game_version = $1 AND p.parent_hp_id IS NULL
@@ -100,7 +100,14 @@ const emptyRacks = await sql.unsafe(`
     AND p.default_item_class IS NOT NULL
     AND jsonb_array_length(COALESCE(p.loadout_json->'Loadout', '[]'::jsonb)) = 0
     AND NOT EXISTS (SELECT 1 FROM ship_hardpoints c WHERE c.parent_hp_id = p.id AND c.game_version = p.game_version)
-`, [GV]);
+`;
+const rackKey = r => `${r.ship_reference}:${r.hardpoint_name}`;
+// Tapas y portadores (Reliant cap, Talon blanking plate, Perseus holder) vienen vacios
+// de fabrica: si ya estaban vacios en la baseline no son una regresion del dumper.
+const baseEmpty = new Set(BASE ? (await sql.unsafe(EMPTY_RACKS_SQL, [BASE])).map(rackKey) : []);
+const allEmptyRacks = await sql.unsafe(EMPTY_RACKS_SQL, [GV]);
+const emptyRacks = allEmptyRacks.filter(r => !baseEmpty.has(rackKey(r)));
+if (allEmptyRacks.length > emptyRacks.length) info.push(`${allEmptyRacks.length - emptyRacks.length} racks vacios que ya lo estaban en la baseline (tapas/portadores de fabrica)`);
 if (emptyRacks.length) {
   err(`${emptyRacks.length} racks de misiles EQUIPADOS sin hijos ni loadout_json — el dumper no extrajo la ordenanza default. Ej: ${emptyRacks.slice(0, 5).map(r => `${r.ship_reference}:${r.hardpoint_name}`).join(', ')}`);
 }
