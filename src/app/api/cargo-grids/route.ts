@@ -15,25 +15,17 @@ export const revalidate = 300;
 export async function GET(request: NextRequest) {
   try {
     const gv = (await resolveEffectiveGv(request.nextUrl.searchParams.get("gv"))) ?? "";
-    // Sitio.12 (2026-06-12): el join cg.ship_id = s.id SIN game_version producía
-    // fan-out cartesiano (PK compuesta (id, game_version) en ambas tablas → cada
-    // nave salía 2-6 veces con SCU contradictorios) y los grids de la GV 4.8 son
-    // entidades *_Template con scu falso (los reales solo existen en 4.7.x — gap
-    // del datadumper pendiente). Fix INTERINO: emparejar SIEMPRE cg.game_version
-    // con s.game_version y deduplicar en 2 niveles — por class_name eligiendo el
-    // MEJOR grid (no-Template de la GV más alta que cumpla), y luego por nombre
-    // visible (variantes como DRAK_Caterpillar_Boarded comparten display name)
-    // prefiriendo la variante base. Una fila por nave en el selector.
+    // Solo la version servida: desde la 5.0 el datadumper emite las grillas reales
+    // (antes habia que rescatarlas de la 4.7 y quedaban capacidades viejas).
+    // Se deduplica por nombre visible prefiriendo la variante base.
     const rows = await sql`
       WITH ship_grids AS (
         SELECT
           s.id            AS ship_id,
           s.class_name    AS ship_class,
           s.name          AS ship_name,
-          s.game_version  AS game_version,
           m.name          AS manufacturer,
           s.cargo_capacity,
-          bool_or(cg.class_name ~* '_template') AS has_template,
           json_agg(
             json_build_object(
               'id',            cg.id,
@@ -57,29 +49,13 @@ export async function GET(request: NextRequest) {
           AND COALESCE((cg.dimensions->>'x')::float, 0) > 0
           AND COALESCE((cg.dimensions->>'y')::float, 0) > 0
           AND COALESCE((cg.dimensions->>'z')::float, 0) > 0
-          -- nada mas nuevo que la version servida (sino LIVE mostraba grids de la PTU)
-          -- ni una PTU que no sea la pedida (LIVE y PTU pueden compartir X.Y.Z)
-          AND (s.game_version = ${gv}::text OR s.game_version !~* 'ptu')
-          AND split_part(s.game_version, '-', 1) ~ '^[0-9]+([.][0-9]+)*$'
-          AND string_to_array(split_part(s.game_version, '-', 1), '.')::int[]
-              <= string_to_array(split_part(${gv}::text, '-', 1), '.')::int[]
-        GROUP BY s.id, s.class_name, s.name, s.game_version, m.name, s.cargo_capacity
-      ),
-      best_per_class AS (
-        SELECT DISTINCT ON (ship_class) *
-        FROM ship_grids
-        ORDER BY ship_class,
-                 has_template ASC,
-                 (CASE WHEN split_part(game_version, '-', 1) ~ '^[0-9.]+$'
-                       THEN string_to_array(split_part(game_version, '-', 1), '.')::int[]
-                       ELSE ARRAY[-1] END) DESC,
-                 game_version DESC
+          AND s.game_version = ${gv}::text
+        GROUP BY s.id, s.class_name, s.name, m.name, s.cargo_capacity
       ),
       best_per_name AS (
         SELECT DISTINCT ON (ship_name) *
-        FROM best_per_class
+        FROM ship_grids
         ORDER BY ship_name,
-                 has_template ASC,
                  length(ship_class) ASC,
                  ship_class ASC
       )
