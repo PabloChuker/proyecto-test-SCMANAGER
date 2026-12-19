@@ -58,6 +58,8 @@ export async function GET(request: NextRequest) {
           AND COALESCE((cg.dimensions->>'y')::float, 0) > 0
           AND COALESCE((cg.dimensions->>'z')::float, 0) > 0
           -- nada mas nuevo que la version servida (sino LIVE mostraba grids de la PTU)
+          -- ni una PTU que no sea la pedida (LIVE y PTU pueden compartir X.Y.Z)
+          AND (s.game_version = ${gv}::text OR s.game_version !~* 'ptu')
           AND split_part(s.game_version, '-', 1) ~ '^[0-9]+([.][0-9]+)*$'
           AND string_to_array(split_part(s.game_version, '-', 1), '.')::int[]
               <= string_to_array(split_part(${gv}::text, '-', 1), '.')::int[]

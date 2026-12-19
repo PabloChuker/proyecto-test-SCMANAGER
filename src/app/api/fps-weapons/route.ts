@@ -131,9 +131,12 @@ export async function GET(request: NextRequest) {
         FROM fps_weapon_items
         WHERE type = 'WeaponPersonal'
           AND ${notNewerThanSql("game_version", "$1")}
+          AND name IN (SELECT name FROM fps_weapon_items WHERE type = 'WeaponPersonal' AND game_version = $1)
         ORDER BY
           name,
           (damage_alpha_total IS NOT NULL OR dps_total IS NOT NULL) DESC,
+          (game_version = $1) DESC,
+          string_to_array(split_part(game_version, '-', 1), '.')::int[] DESC,
           game_version DESC
       ) w
       ORDER BY name ASC

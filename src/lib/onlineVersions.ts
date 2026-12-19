@@ -196,11 +196,11 @@ export async function getServedVersions(requested?: string | null): Promise<stri
  * Condición SQL: la game_version de `col` no es más nueva que la de `param`.
  * Para endpoints que eligen "la mejor fila histórica" por item: sin esto la
  * vista LIVE servía filas de la PTU recién importada (aunque estuviera offline).
- * shortcut: compara solo X.Y.Z; si LIVE y PTU llegan a compartir X.Y.Z, sumar el build.
+ * Las PTU solo entran si son justo la versión pedida: LIVE y PTU pueden compartir X.Y.Z.
  */
 export function notNewerThanSql(col: string, param: string): string {
   const xyz = (x: string) => `string_to_array(split_part(${x}, '-', 1), '.')::int[]`;
-  return `(split_part(${col}, '-', 1) ~ '^[0-9]+([.][0-9]+)*$' AND ${xyz(col)} <= ${xyz(param)})`;
+  return `(${col} = ${param} OR (${col} !~* 'ptu' AND split_part(${col}, '-', 1) ~ '^[0-9]+([.][0-9]+)*$' AND ${xyz(col)} <= ${xyz(param)}))`;
 }
 
 /**
